@@ -12,6 +12,34 @@ export interface OffboardResult {
 }
 
 /**
+ * Unassign devices: close assignment + loaner checkout rows, then mark them
+ * in stock with no assignee.
+ */
+export async function returnDevicesToStock(
+  supabase: QueryClient,
+  deviceIds: string[],
+  now: string = new Date().toISOString()
+): Promise<void> {
+  if (deviceIds.length === 0) return
+  for (const id of deviceIds) {
+    await closeCurrentAssignments(supabase, id, now)
+    await closeOpenLoanerCheckouts(supabase, id, now)
+  }
+
+  const { error } = await supabase
+    .from('devices')
+    .update({
+      employee_id: null,
+      status: 'in_stock',
+      loaner_due_date: null,
+      loaner_checked_out_at: null,
+    })
+    .in('id', deviceIds)
+
+  if (error) throw error
+}
+
+/**
  * Fully remove an employee from EMS: return their devices to stock, close
  * assignment + loaner checkout rows, then hard-delete the employee record.
  */
@@ -60,25 +88,11 @@ export async function removeEmployeeFromProgram(
       .eq('employee_id', employeeId)
       .is('employee_name', null)
 
-    for (const d of devices) {
-      await closeCurrentAssignments(supabase, d.id, now)
-      await closeOpenLoanerCheckouts(supabase, d.id, now)
-    }
-
-    const { error: unassignError } = await supabase
-      .from('devices')
-      .update({
-        employee_id: null,
-        status: 'in_stock',
-        loaner_due_date: null,
-        loaner_checked_out_at: null,
-      })
-      .in(
-        'id',
-        devices.map((d: { id: string }) => d.id)
-      )
-
-    if (unassignError) throw unassignError
+    await returnDevicesToStock(
+      supabase,
+      devices.map((d: { id: string }) => d.id),
+      now
+    )
   }
 
   const { error: deleteError } = await supabase

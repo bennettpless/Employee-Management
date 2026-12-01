@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   ArrowLeft, Server, Loader2, Monitor, Laptop, Tv, Printer, HardDrive,
-  Search, Plus, RefreshCw, ChevronUp, ChevronDown, AlertTriangle,
+  Search, Plus, RefreshCw, ChevronUp, ChevronDown, AlertTriangle, ShieldCheck,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { Device } from '@/lib/types'
@@ -29,6 +29,8 @@ import {
 import { isLoanerOverdue } from '@/lib/loaner-checkout'
 import DeviceFormModal from '@/components/devices/DeviceFormModal'
 import SyncReviewModal from '@/components/devices/SyncReviewModal'
+import ReconcileModal from '@/components/devices/ReconcileModal'
+import { RECONCILE_LAST_RUN_KEY, type ReconcileReport } from '@/lib/reconcile'
 import MultiSelectFilter from '@/components/MultiSelectFilter'
 
 type SortKey = 'device_name' | 'asset_tag' | 'asset_type' | 'make_model' | 'serial_number' | 'assigned' | 'department' | 'location' | 'status' | 'warranty_end'
@@ -147,6 +149,9 @@ export default function DevicesPage() {
   const [syncResult, setSyncResult] = useState<OnboardingSyncResult | null>(null)
   const [showSyncReview, setShowSyncReview] = useState(false)
   const [pendingDrafts, setPendingDrafts] = useState<Record<string, SyncReviewDraft>>({})
+  const [checkingDrift, setCheckingDrift] = useState(false)
+  const [driftReport, setDriftReport] = useState<ReconcileReport | null>(null)
+  const [lastDriftCheck, setLastDriftCheck] = useState<string | null>(null)
 
   const fetchDevices = useCallback(async (opts?: { quiet?: boolean }) => {
     try {
@@ -282,6 +287,45 @@ export default function DevicesPage() {
       setSyncing(false)
     }
   }
+
+  useEffect(() => {
+    try {
+      setLastDriftCheck(window.localStorage.getItem(RECONCILE_LAST_RUN_KEY))
+    } catch {
+      /* ignore private mode */
+    }
+  }, [])
+
+  const handleDriftCheck = async () => {
+    if (checkingDrift) return
+    setCheckingDrift(true)
+    try {
+      const response = await fetch('/api/reconcile/run', { method: 'POST' })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Drift check failed')
+      const report = data as ReconcileReport
+      setDriftReport(report)
+      setLastDriftCheck(report.generatedAt)
+      try {
+        window.localStorage.setItem(RECONCILE_LAST_RUN_KEY, report.generatedAt)
+      } catch {
+        /* ignore private mode */
+      }
+    } catch (error: any) {
+      alert(`Drift check failed: ${error.message}`)
+    } finally {
+      setCheckingDrift(false)
+    }
+  }
+
+  const lastDriftLabel = useMemo(() => {
+    if (!lastDriftCheck) return 'Never checked'
+    const t = Date.parse(lastDriftCheck)
+    if (!Number.isFinite(t)) return 'Never checked'
+    const days = Math.floor((Date.now() - t) / 86400000)
+    if (days <= 0) return 'Last checked today'
+    return `Last checked ${days} ${days === 1 ? 'day' : 'days'} ago`
+  }, [lastDriftCheck])
 
   const deferSyncReview = (
     remaining: SyncReviewItem[],
@@ -457,6 +501,18 @@ export default function DevicesPage() {
               >
                 {syncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
                 {syncing ? 'Syncing...' : 'Sync Onboarding/Offboarding'}
+              </button>
+              <button
+                onClick={handleDriftCheck}
+                disabled={checkingDrift}
+                title={`Compare EMS against Intune, Entra, and NinjaOne. ${lastDriftLabel}.`}
+                className="inline-flex flex-col items-center px-4 py-1 border border-gray-300 bg-white text-gray-700 rounded-lg hover:bg-gray-50 disabled:opacity-60 transition-colors"
+              >
+                <span className="inline-flex items-center gap-2">
+                  {checkingDrift ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+                  {checkingDrift ? 'Checking...' : 'Check for Drift'}
+                </span>
+                <span className="text-[11px] leading-tight text-gray-500">{lastDriftLabel}</span>
               </button>
               <button
                 onClick={() => setShowAddModal(true)}
@@ -827,6 +883,14 @@ export default function DevicesPage() {
           onSavePending={writePendingReview}
           onDefer={deferSyncReview}
           onComplete={completeSyncReview}
+        />
+      )}
+
+      {driftReport && (
+        <ReconcileModal
+          report={driftReport}
+          onClose={() => setDriftReport(null)}
+          onApplied={() => void fetchDevices({ quiet: true })}
         />
       )}
     </div>

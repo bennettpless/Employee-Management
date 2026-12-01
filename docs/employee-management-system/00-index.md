@@ -44,6 +44,7 @@
 | 26. Ninja Ticket → Device Repair History | [26-ninja-ticket-repair-history.md](./26-ninja-ticket-repair-history.md) | ⬜ Pending | — |
 | 27. IT Response Agent Removal | [27-response-agent-removal.md](./27-response-agent-removal.md) | ✅ Complete | — |
 | 28. Accounting stock tracker | [28-accounting-stock-tracker.md](./28-accounting-stock-tracker.md) | ✅ Complete | — |
+| 29. Intune Drift Check | [29-intune-reconcile.md](./29-intune-reconcile.md) | ✅ Complete | — |
 
 ### Infrastructure (cross-cutting, not tied to a feature version)
 
@@ -65,6 +66,8 @@ The core v1 application is built and functional (Phases 1-9 are complete; Phase 
 **Phase 20 (Production Deployment) is complete — EMS runs on Azure App Service.** The cloud-vs-self-hosted decision was resolved on 2026-08-11 when an Azure subscription with App Service permissions became available. Production is **`https://app-ems-bp-prod.azurewebsites.net`**: Web App `app-ems-bp-prod` on plan `asp-ems-prod-2` (B1 Linux, Central US, resource group `rg-net-prod-hub`), running the standalone Next.js build (`output: 'standalone'`, started with `node server.js`) on Node 22. Deploys are automated: every push to `main` runs `.github/workflows/deploy-azure.yml` (install → test → build → deploy → smoke test) using a publish-profile secret. Env vars live in the Web App's application settings with production-specific `NEXTAUTH_SECRET`; the Azure AD App Registration has the production redirect URI. The self-hosted desktop plan documented in `20-production-deployment.md` was **never executed** and is preserved there as an archived alternative. **No scheduled cron exists or is needed today** — the old nightly NinjaOne sync endpoint was retired (410 Gone) when the devices table became a SharePoint-imported asset inventory; all remaining syncs are manual and human-triggered — onboarding/offboarding via the button on `/devices` (with review modal), device-inventory import via `POST /api/devices/import-inventory` (API-only). **Phase 26 (pending)** would add an hourly Ninja ticket poll into device repair history; that is the first planned cron since the bulk Ninja sync was retired.
 
 **Phase 28 (Accounting stock tracker) is complete.** `/stock` is the purchase-lot ledger; `/stock/reports` is the office allocation view (month, month-to-month, or yearly) with CSV for the period on screen. Settings → Access manages Admin vs Accounting emails. Apply `supabase/migrations/15_asset_stock_tracker.sql` on production.
+
+**Phase 29 (Intune Drift Check) is complete.** A **Check for Drift** button on `/devices` compares EMS assignments against Intune compliance + last check-in, disabled Entra accounts, and NinjaOne, and lets an admin approve fixes per row (audited) or ignore known exceptions. Apply `supabase/migrations/23_reconcile_exceptions.sql` and confirm the Azure app has `DeviceManagementManagedDevices.Read.All`.
 
 **Phase 26 (Ninja Ticket → Device Repair History) is parked.** Design is in [26-ninja-ticket-repair-history.md](./26-ninja-ticket-repair-history.md): poll NinjaOne tickets, keep hardware-keyword matches attached to a known `ninja_device_id`, and upsert them into `device_history`. Do not start until higher-priority work is done.
 

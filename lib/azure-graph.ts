@@ -114,6 +114,55 @@ export async function listAzureDirectoryUsers(): Promise<
   return users
 }
 
+/** Every directory user, including disabled accounts and email aliases (for the drift check). */
+export async function listAzureUsersWithStatus(): Promise<
+  Array<{ mail: string | null; userPrincipalName: string | null; accountEnabled: boolean; aliases: string[] }>
+> {
+  const users: Array<{ mail: string | null; userPrincipalName: string | null; accountEnabled: boolean; aliases: string[] }> = []
+  let next: string | null = '/users?$select=mail,userPrincipalName,accountEnabled,proxyAddresses&$top=999'
+  while (next) {
+    const page = await graphFetch(next)
+    const rows = (page.value as Array<Record<string, unknown>> | undefined) || []
+    for (const row of rows) {
+      const proxies = Array.isArray(row.proxyAddresses) ? (row.proxyAddresses as unknown[]) : []
+      users.push({
+        mail: row.mail ? String(row.mail) : null,
+        userPrincipalName: row.userPrincipalName ? String(row.userPrincipalName) : null,
+        accountEnabled: row.accountEnabled !== false,
+        aliases: proxies
+          .map((p) => String(p))
+          .filter((p) => /^smtp:/i.test(p))
+          .map((p) => p.slice(5)),
+      })
+    }
+    next = typeof page['@odata.nextLink'] === 'string' ? String(page['@odata.nextLink']) : null
+  }
+  return users
+}
+
+/** Entra device registrations (hostname, Intune-managed flag, last sign-in). */
+export async function listEntraDevices(): Promise<
+  Array<{ displayName: string | null; isManaged: boolean | null; approximateLastSignInDateTime: string | null }>
+> {
+  const devices: Array<{ displayName: string | null; isManaged: boolean | null; approximateLastSignInDateTime: string | null }> = []
+  let next: string | null = '/devices?$select=displayName,isManaged,approximateLastSignInDateTime&$top=999'
+  while (next) {
+    const page = await graphFetch(next)
+    const rows = (page.value as Array<Record<string, unknown>> | undefined) || []
+    for (const row of rows) {
+      devices.push({
+        displayName: row.displayName ? String(row.displayName) : null,
+        isManaged: typeof row.isManaged === 'boolean' ? row.isManaged : null,
+        approximateLastSignInDateTime: row.approximateLastSignInDateTime
+          ? String(row.approximateLastSignInDateTime)
+          : null,
+      })
+    }
+    next = typeof page['@odata.nextLink'] === 'string' ? String(page['@odata.nextLink']) : null
+  }
+  return devices
+}
+
 export interface AzureUser {
   id: string
   userPrincipalName: string
