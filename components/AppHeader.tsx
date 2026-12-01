@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { canAccessNetwork } from '@/lib/network-access'
+import { isAccountingOnly } from '@/lib/roles'
 
 const itNavItems = [
   { href: '/', label: 'Home', icon: null },
@@ -34,9 +35,11 @@ export default function AppHeader() {
 
   if (!session) return null
 
-  const visibleNav = itNavItems.filter(
-    (item) => item.href !== '/network' || canAccessNetwork(session.user?.email)
-  )
+  const visibleNav = isAccountingOnly(session.user?.role)
+    ? itNavItems.filter((item) => item.href === '/stock')
+    : itNavItems.filter(
+        (item) => item.href !== '/network' || canAccessNetwork(session.user?.email)
+      )
 
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/'

@@ -17,7 +17,7 @@ Previously, access was controlled at the network level (VPN / private URL). This
 | Auth strategy | **NextAuth.js v4 with Azure AD provider** — combines the IT Response Agent's MSAL/Azure SSO pattern with Next.js-native session management. `@azure/msal-node` is already installed. |
 | Scope of protection | **All pages require auth** — not just write operations |
 | Domain restriction | `@bennett-pless.com` and `@bpl-enclosure.com` only (matches IT Response Agent's allowlist) |
-| Roles | **admin** and **user** — admin emails match the IT Response Agent's `ADMIN_EMAILS` list |
+| Roles | **admin** and **accounting**, managed in Settings (`app_user_roles`). Emails on neither list cannot sign in. Accounting is limited to the Stock Tracker (see Phase 28). |
 | Sync cron secret | **Stays separate** — `SYNC_CRON_SECRET` remains independent of user auth. Vercel cron uses its own secret, not user sessions. |
 
 ## Completed Changes

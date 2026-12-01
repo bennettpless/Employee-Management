@@ -13,7 +13,7 @@ function LoginForm() {
 
   const errorMessages: Record<string, string> = {
       AccessDenied:
-      'Access denied. Your account must be on the Admin list in Settings.',
+      'Access denied. Your account must be on the Admin or Accounting list in Settings.',
     OAuthCallback: 'Authentication failed. Please try again.',
     OAuthSignin: 'Could not start sign-in. Please try again.',
     Default: 'An unexpected error occurred. Please try again.',

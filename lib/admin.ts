@@ -2,7 +2,7 @@ import { getServerSession } from 'next-auth/next'
 import { authOptions } from '@/lib/auth'
 import { DEV_AUTH_DISABLED } from '@/lib/dev-auth'
 import { getRoleForEmail } from '@/lib/role-store'
-import type { AppRole } from '@/lib/roles'
+import { canAccessStockTracker, type AppRole } from '@/lib/roles'
 
 async function sessionEmail(): Promise<string | null> {
   const session = await getServerSession(authOptions)
@@ -27,5 +27,5 @@ export async function getRequestRole(): Promise<AppRole | null> {
 
 export async function isStockAccessRequest(): Promise<boolean> {
   if (DEV_AUTH_DISABLED) return true
-  return (await getRequestRole()) === 'admin'
+  return canAccessStockTracker(await getRequestRole())
 }

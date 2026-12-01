@@ -1,6 +1,7 @@
 import type { NextAuthOptions } from 'next-auth'
 import AzureADProvider from 'next-auth/providers/azure-ad'
 import { getRoleForEmail } from '@/lib/role-store'
+import { canSignIn } from '@/lib/roles'
 
 const ALLOWED_DOMAINS = ['bennett-pless.com', 'bpl-enclosure.com']
 
@@ -36,8 +37,7 @@ export const authOptions: NextAuthOptions = {
       const domain = email.split('@')[1]?.toLowerCase()
       if (!ALLOWED_DOMAINS.includes(domain)) return false
 
-      const role = await getRoleForEmail(email)
-      return role === 'admin'
+      return canSignIn(await getRoleForEmail(email))
     },
 
     async jwt({ token, profile }) {

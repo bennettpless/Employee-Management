@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   canRemoveAdmin,
   canAccessStockTracker,
+  canSignIn,
   isAccountingAllowedPath,
   isAccountingOnly,
   isSeedAdmin,
@@ -75,9 +76,13 @@ describe('roles helpers', () => {
     expect(isAccountingAllowedPath('/stock')).toBe(true)
     expect(isAccountingAllowedPath('/stock/reports')).toBe(true)
     expect(isAccountingAllowedPath('/api/stock/lots')).toBe(true)
-    expect(isAccountingAllowedPath('/api/network/offices')).toBe(true)
+    expect(isAccountingAllowedPath('/api/stock/reports/email')).toBe(true)
+    expect(isAccountingAllowedPath('/')).toBe(false)
+    expect(isAccountingAllowedPath('/stocks')).toBe(false)
+    expect(isAccountingAllowedPath('/api/network/offices')).toBe(false)
     expect(isAccountingAllowedPath('/employees')).toBe(false)
     expect(isAccountingAllowedPath('/api/devices')).toBe(false)
+    expect(isAccountingAllowedPath('/api/roles')).toBe(false)
     expect(isAccountingAllowedPath('/settings')).toBe(false)
   })
 
@@ -86,9 +91,14 @@ describe('roles helpers', () => {
     expect(isAccountingOnly('admin')).toBe(false)
   })
 
-  it('does not grant EMS app access to accounting', () => {
+  it('lets admin and accounting sign in and use the stock tracker', () => {
+    expect(canSignIn('admin')).toBe(true)
+    expect(canSignIn('accounting')).toBe(true)
+    expect(canSignIn(null)).toBe(false)
+    expect(canSignIn('user')).toBe(false)
     expect(canAccessStockTracker('admin')).toBe(true)
-    expect(canAccessStockTracker('accounting')).toBe(false)
+    expect(canAccessStockTracker('accounting')).toBe(true)
+    expect(canAccessStockTracker(null)).toBe(false)
   })
 })
 

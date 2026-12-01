@@ -29,11 +29,22 @@ export async function POST(request: NextRequest) {
     }
     const body = (await request.json()) as { email?: string; role?: string }
     const role = body.role
-    if (role !== 'admin') {
-      return NextResponse.json({ error: 'Role must be admin' }, { status: 400 })
+    if (role !== 'admin' && role !== 'accounting') {
+      return NextResponse.json({ error: 'Role must be admin or accounting' }, { status: 400 })
+    }
+    const email = normalizeEmail(body.email)
+    if (role === 'accounting') {
+      const roles = await listRoles()
+      const admins = roles.filter((r) => r.role === 'admin').map((r) => r.email)
+      if (admins.includes(email)) {
+        const check = canRemoveAdmin(email, admins)
+        if (!check.ok) {
+          return NextResponse.json({ error: check.error }, { status: 400 })
+        }
+      }
     }
     const actor = await currentActor()
-    const saved = await upsertRole(String(body.email || ''), role as AppRole, actor)
+    const saved = await upsertRole(email, role as AppRole, actor)
     await logAudit({
       actor,
       action: 'role.upsert',

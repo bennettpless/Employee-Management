@@ -20,8 +20,12 @@ export function isAccountingOnly(role?: string | null): boolean {
   return role === 'accounting'
 }
 
+export function canSignIn(role?: string | null): boolean {
+  return role === 'admin' || role === 'accounting'
+}
+
 export function canAccessStockTracker(role?: string | null): boolean {
-  return role === 'admin'
+  return role === 'admin' || role === 'accounting'
 }
 
 /**
@@ -31,10 +35,6 @@ export function canAccessStockTracker(role?: string | null): boolean {
 export function isAccountingAllowedPath(pathname: string): boolean {
   if (pathname === '/stock' || pathname.startsWith('/stock/')) return true
   if (pathname === '/api/stock' || pathname.startsWith('/api/stock/')) return true
-  // Location dropdown on the tracker / unmatched-office editor.
-  if (pathname === '/api/network/offices' || pathname.startsWith('/api/network/offices')) {
-    return true
-  }
   return false
 }
 

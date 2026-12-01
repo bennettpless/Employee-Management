@@ -9,12 +9,77 @@ interface RoleRow {
   role: AppRole
 }
 
+function RoleCard({
+  title,
+  description,
+  rows,
+  saving,
+  onAdd,
+  onRemove,
+}: {
+  title: string
+  description: string
+  rows: RoleRow[]
+  saving: boolean
+  onAdd: (email: string) => Promise<boolean>
+  onRemove: (email: string) => void
+}) {
+  const [email, setEmail] = useState('')
+
+  return (
+    <div className="bg-white rounded-lg shadow-md p-6">
+      <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
+      <p className="text-sm text-gray-600 mt-1 mb-4">{description}</p>
+      <ul className="divide-y divide-gray-100 mb-4">
+        {rows.length === 0 && <li className="py-2 text-sm text-gray-400">None yet</li>}
+        {rows.map((row) => (
+          <li key={row.email} className="py-2 flex items-center justify-between gap-3">
+            <span className="text-sm text-gray-800 truncate">{row.email}</span>
+            <button
+              type="button"
+              onClick={() => onRemove(row.email)}
+              disabled={saving}
+              className="p-1 text-gray-400 hover:text-red-600"
+              title="Remove"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="flex gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          if (email.trim() && (await onAdd(email))) setEmail('')
+        }}
+      >
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="name@bennett-pless.com"
+          className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          disabled={saving}
+        />
+        <button
+          type="submit"
+          disabled={saving || !email.trim()}
+          className="inline-flex items-center gap-1 px-3 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md disabled:opacity-60"
+        >
+          <Plus className="w-4 h-4" />
+          Add
+        </button>
+      </form>
+    </div>
+  )
+}
+
 export default function AccessRoleLists() {
   const [admins, setAdmins] = useState<RoleRow[]>([])
   const [accounting, setAccounting] = useState<RoleRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [adminEmail, setAdminEmail] = useState('')
   const [saving, setSaving] = useState(false)
 
   const load = async () => {
@@ -37,21 +102,22 @@ export default function AccessRoleLists() {
     load()
   }, [])
 
-  const addAdmin = async (email: string) => {
+  const add = async (email: string, role: AppRole): Promise<boolean> => {
     setSaving(true)
     setError(null)
     try {
       const res = await fetch('/api/roles', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, role: 'admin' }),
+        body: JSON.stringify({ email, role }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Failed to add')
-      setAdminEmail('')
       await load()
+      return true
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to add')
+      return false
     } finally {
       setSaving(false)
     }
@@ -76,7 +142,7 @@ export default function AccessRoleLists() {
     <div className="mt-8">
       <h2 className="text-lg font-semibold text-gray-900 mb-2">Access</h2>
       <p className="text-sm text-gray-600 mb-4">
-        Only emails on the Admin list can sign in.
+        Only emails on one of these lists can sign in. Adding an email to the other list moves it.
       </p>
       {error && (
         <p className="mb-4 text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
@@ -90,74 +156,22 @@ export default function AccessRoleLists() {
         </div>
       ) : (
         <div className="grid md:grid-cols-2 gap-6">
-          <div className="bg-white rounded-lg shadow-md p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Admin</h3>
-            <ul className="divide-y divide-gray-100 mb-4">
-              {admins.length === 0 && <li className="py-2 text-sm text-gray-400">None yet</li>}
-              {admins.map((row) => (
-                <li key={row.email} className="py-2 flex items-center justify-between gap-3">
-                  <span className="text-sm text-gray-800 truncate">{row.email}</span>
-                  <button
-                    type="button"
-                    onClick={() => remove(row.email)}
-                    disabled={saving}
-                    className="p-1 text-gray-400 hover:text-red-600"
-                    title="Remove"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <form
-              className="flex gap-2"
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (adminEmail.trim()) addAdmin(adminEmail)
-              }}
-            >
-              <input
-                type="email"
-                value={adminEmail}
-                onChange={(e) => setAdminEmail(e.target.value)}
-                placeholder="name@bennett-pless.com"
-                className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                disabled={saving}
-              />
-              <button
-                type="submit"
-                disabled={saving || !adminEmail.trim()}
-                className="inline-flex items-center gap-1 px-3 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md disabled:opacity-60"
-              >
-                <Plus className="w-4 h-4" />
-                Add
-              </button>
-            </form>
-          </div>
-          {accounting.length > 0 && (
-            <div className="bg-white rounded-lg shadow-md p-6">
-              <h3 className="text-lg font-semibold text-gray-900">Legacy accounting logins</h3>
-              <p className="text-sm text-gray-600 mt-1 mb-4">
-                These emails can no longer sign in. Remove them from this leftover list.
-              </p>
-              <ul className="divide-y divide-gray-100">
-                {accounting.map((row) => (
-                  <li key={row.email} className="py-2 flex items-center justify-between gap-3">
-                    <span className="text-sm text-gray-800 truncate">{row.email}</span>
-                    <button
-                      type="button"
-                      onClick={() => remove(row.email)}
-                      disabled={saving}
-                      className="p-1 text-gray-400 hover:text-red-600"
-                      title="Remove"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <RoleCard
+            title="Admin"
+            description="Full access to the app."
+            rows={admins}
+            saving={saving}
+            onAdd={(email) => add(email, 'admin')}
+            onRemove={remove}
+          />
+          <RoleCard
+            title="Accounting"
+            description="Stock Tracker and Reports only."
+            rows={accounting}
+            saving={saving}
+            onAdd={(email) => add(email, 'accounting')}
+            onRemove={remove}
+          />
         </div>
       )}
     </div>

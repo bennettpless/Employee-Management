@@ -13,7 +13,7 @@ Lot types: laptop, desktop, server, SSD, RAM, monitor, other. TVs and printers a
 - **Charge existing device** (`/stock`) — for PCs that were assigned before their purchase lot was entered. Lists assigned, non-loaner stock-type devices with no allocation (`GET /api/stock/chargeable-devices`), then picks a lot, Charge to office, and an **Assigned date** (defaults to the current assignment date). The charge lands on **this month's** report (`recorded_date`) but shows the original **Date assigned**, flagged **Recorded late** on Reports. Posts to `POST /api/stock/allocations`, which now returns 409 if the device already has an allocation (unmatched ones are fixed from **Unmatched assignments** instead). Clears Not from stock if it was set.
 - **Employees** — assign only devices already in inventory. Re-assigning a returned device does not charge again.
 - **Reports** (`/stock/reports`) — month, month-to-month, or yearly office allocations, with CSV. **Email this period** sends the on-screen range (CSV attached) to `STOCK_REPORT_EMAIL_TO` (defaults to accounting, `ap@bennett-pless.com`; override it locally for testing). A GitHub Action on the 1st of each month emails the month that just closed.
-- **Access** (Settings) — Admin vs Accounting email lists. Accounting sees only Stock + Reports.
+- **Access** (Settings) — Admin vs Accounting email lists; only listed emails can sign in. Accounting users see only Stock in the nav and can use everything on `/stock` and `/stock/reports` (add/edit purchases, charge devices, reports, email). Middleware sends any other page to `/stock` and returns 403 for any non-`/api/stock` API. Adding an email to the other list moves it; the last admin cannot be moved to Accounting.
 
 ## Schema
 

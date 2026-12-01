@@ -2,6 +2,7 @@ import { withAuth } from 'next-auth/middleware'
 import { NextResponse } from 'next/server'
 import { DEV_AUTH_DISABLED } from '@/lib/dev-auth'
 import { canAccessNetwork, isNetworkInventoryPath } from '@/lib/network-access'
+import { isAccountingAllowedPath } from '@/lib/roles'
 
 // ⚠️ TEMPORARY: when the dev auth bypass is on, let every request through
 // untouched. Hard-gated to non-production in `lib/dev-auth.ts`.
@@ -13,6 +14,15 @@ export default DEV_AUTH_DISABLED
       function middleware(req) {
         const path = req.nextUrl.pathname
         const role = req.nextauth.token?.role
+        if (role === 'accounting') {
+          if (isAccountingAllowedPath(path)) {
+            return NextResponse.next()
+          }
+          if (path.startsWith('/api/')) {
+            return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+          }
+          return NextResponse.redirect(new URL('/stock', req.url))
+        }
         if (role !== 'admin') {
           if (path.startsWith('/api/')) {
             return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
