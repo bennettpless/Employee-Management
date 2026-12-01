@@ -12,7 +12,9 @@ import {
   reportTotals,
 } from '@/lib/stock-tracker'
 
-export const DEFAULT_STOCK_REPORT_EMAIL_TO = 'dsimmons@bennett-pless.com'
+export const DEFAULT_STOCK_REPORT_EMAIL_TO = 'ap@bennett-pless.com'
+// The app must be able to send as this mailbox, so it is not the AP inbox.
+export const DEFAULT_STOCK_REPORT_EMAIL_FROM = 'dsimmons@bennett-pless.com'
 
 export function stockReportEmailRecipients(): string[] {
   const raw = process.env.STOCK_REPORT_EMAIL_TO || DEFAULT_STOCK_REPORT_EMAIL_TO
@@ -24,8 +26,7 @@ export function stockReportEmailRecipients(): string[] {
 
 export function stockReportEmailFrom(): string {
   const from = String(process.env.STOCK_REPORT_EMAIL_FROM || '').trim()
-  if (from) return from
-  return stockReportEmailRecipients()[0] || DEFAULT_STOCK_REPORT_EMAIL_TO
+  return from || DEFAULT_STOCK_REPORT_EMAIL_FROM
 }
 
 export function resolveReportEmailRange(
